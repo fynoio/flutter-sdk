@@ -5,8 +5,11 @@ import fyno_push_ios
 public class FynoFlutterPlugin: NSObject, FlutterPlugin, FlutterStreamHandler{
     let fynosdk = fyno.app
     
+    // All event state is only touched on the main thread.
     private var eventSink: FlutterEventSink?
-    private var listenerCounts: [String: Int] = [:]
+    /// Events that arrived before Dart started listening (e.g. the app was launched by tapping a notification).
+    private var pendingEvents: [[String: Any]] = []
+    private static let maxPendingEvents = 20
     
     public static func register(with registrar: FlutterPluginRegistrar) {
         let channel = FlutterMethodChannel(name: "fyno_flutter", binaryMessenger: registrar.messenger())
@@ -21,6 +24,7 @@ public class FynoFlutterPlugin: NSObject, FlutterPlugin, FlutterStreamHandler{
         
         let notificationNames: [NSNotification.Name] = [
             .init("onNotificationClicked"),
+            .init("onNotificationDismissed"),
         ]
         
         for name in notificationNames {
@@ -38,43 +42,30 @@ public class FynoFlutterPlugin: NSObject, FlutterPlugin, FlutterStreamHandler{
     }
      
     @objc private func handleNotificationEvent(notification: Notification) {
-        emitEventWithRetry(notification: notification)
-    }
-       
-    private func emitEventWithRetry(notification: Notification, attempt: Int = 1, maxAttempts: Int = 3) {
+        let event: [String: Any] = ["event": notification.name.rawValue, "data": notification.object ?? [:]]
         DispatchQueue.main.async {
-            if self.listenerCounts[notification.name.rawValue, default: 0] > 0 {
-                // If listeners exist, send the event
-                self.eventSink?(["event": notification.name.rawValue, "data": notification.object ?? [:]])
-            } else if attempt < maxAttempts {
-                // Retry with exponential backoff
-                let delay = pow(2.0, Double(attempt)) // Exponential backoff
-                print("No listeners for \(notification.name.rawValue). Retrying in \(delay) seconds (Attempt \(attempt))...")
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                    self.emitEventWithRetry(notification: notification, attempt: attempt + 1, maxAttempts: maxAttempts)
-                }
+            if let sink = self.eventSink {
+                sink(event)
             } else {
-                // Max attempts reached, log a failure
-                print("Failed to emit \(notification.name.rawValue) after \(maxAttempts) attempts. No listeners registered.")
+                self.pendingEvents.append(event)
+                if self.pendingEvents.count > Self.maxPendingEvents {
+                    self.pendingEvents.removeFirst()
+                }
             }
         }
     }
     
+    // Dart shares one stream for every event name and filters by "event", so there is a single sink.
     public func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
-        self.eventSink = events
-        if let eventName = arguments as? String {
-            listenerCounts[eventName, default: 0] += 1
-            print("Added listener for \(eventName). Count: \(listenerCounts[eventName]!)")
-        }
+        eventSink = events
+        let queued = pendingEvents
+        pendingEvents.removeAll()
+        queued.forEach { events($0) }
         return nil
     }
         
     public func onCancel(withArguments arguments: Any?) -> FlutterError? {
-        if let eventName = arguments as? String {
-            listenerCounts[eventName] = max((listenerCounts[eventName] ?? 0) - 1, 0)
-            print("Removed listener for \(eventName). Count: \(listenerCounts[eventName]!)")
-        }
-        self.eventSink = nil
+        eventSink = nil
         return nil
     }
     

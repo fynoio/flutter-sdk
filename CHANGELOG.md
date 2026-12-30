@@ -112,4 +112,20 @@
 - updated ios sdk version - approach change of database processing
 
 ## 3.5.0
+
 - updated android and ios sdk versions - reset and initialize flow approach change
+
+## 3.5.1
+
+- updated android sdk versions
+
+## 3.5.2
+
+- updated iOS sdk versions
+
+## 3.6.0
+
+- Added Swift Package Manager support for iOS (used automatically when SwiftPM is enabled in Flutter; CocoaPods still supported).
+- Relaxed the `fyno-push-ios` CocoaPods dependency to `>= 4.0.3, < 5.0`.
+- iOS plugin sources moved from `ios/Classes` to `ios/fyno_flutter/Sources/fyno_flutter` (no API changes).
+- iOS: `onNotificationDismissed` events are now delivered; events that arrive before Dart listens (e.g. app opened from a notification) are queued instead of dropped; multiple `listenToEvents` listeners no longer replace each other.
