@@ -238,6 +238,18 @@ if (apnsPushRegistrationException == null) {
 
 ## Getting your application ready
 
+### How the iOS SDK is installed
+
+The plugin supports both iOS dependency managers. Flutter picks one automatically:
+
+- **Swift Package Manager** (default from Flutter 3.44, or after `flutter config --enable-swift-package-manager`): the plugin pulls the [Fyno iOS SDK](https://github.com/fynoio/ios-sdk) package (`4.1.0` or later). No Podfile changes are needed.
+- **CocoaPods**: the plugin depends on the `fyno-push-ios` pod (`>= 4.0.3, < 5.0`). CocoaPods trunk becomes read-only on **December 2, 2026**. Versions published before then keep installing, but later iOS SDK releases ship only through SPM. Enable SwiftPM to get them, or pin the pod to a git tag in `ios/Podfile`:
+
+  ```ruby
+  pod 'fyno-push-ios', :git => 'https://github.com/fynoio/ios-sdk.git', :tag => '4.1.0'
+  ```
+
+
 ### Step 1: Add capabilities in iOS application
 
 1. Inside Targets select signing and capabilities.

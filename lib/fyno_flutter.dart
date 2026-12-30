@@ -10,9 +10,14 @@ class FynoFlutter {
   static const EventChannel _eventChannel =
       EventChannel('fyno_flutter_plugin/events');
 
-  // Listen to native events
+  // One shared native stream; every listener filters it by event name.
+  // (Calling receiveBroadcastStream per listener made each new listener replace the previous one.)
+  static final Stream<dynamic> _events = _eventChannel.receiveBroadcastStream();
+
+  /// Listen to native events: "onNotificationClicked" or "onNotificationDismissed" (iOS).
+  /// Each event is a map with "event" (the name) and "data" (the notification's additional data).
   static Stream<dynamic> listenToEvents(String eventName) {
-    return _eventChannel.receiveBroadcastStream(eventName);
+    return _events.where((event) => event is Map && event['event'] == eventName);
   }
 
   // Initializes the SDK with workspace information and user credentials.
